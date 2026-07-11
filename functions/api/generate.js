@@ -52,7 +52,7 @@ RULES:
 4. ${emojiInstruction}
 5. Output ONLY the JSON object, nothing else.`;
 
-    const response = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+    const aiResponse = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -64,7 +64,24 @@ RULES:
       temperature: 0.7,
     });
 
-    const rawText = response.response || response.result?.response || '';
+    // Safely extract the text response - handle all possible response shapes
+    let rawText;
+    if (typeof aiResponse === 'string') {
+      rawText = aiResponse;
+    } else if (aiResponse && typeof aiResponse.response === 'string') {
+      rawText = aiResponse.response;
+    } else if (aiResponse && aiResponse.result && typeof aiResponse.result.response === 'string') {
+      rawText = aiResponse.result.response;
+    } else if (aiResponse && typeof aiResponse === 'object') {
+      // Some models return the object directly or in a different structure
+      // Try to stringify and check if it's already our expected format
+      rawText = JSON.stringify(aiResponse);
+    } else {
+      throw new Error(
+        'Unexpected AI response format. Type: ' + typeof aiResponse +
+        ', Keys: ' + (aiResponse ? Object.keys(aiResponse).join(', ') : 'null')
+      );
+    }
 
     // Attempt to parse the JSON from the AI response
     let parsed;
@@ -72,17 +89,31 @@ RULES:
       parsed = JSON.parse(rawText);
     } catch {
       // Try to extract JSON from the response if it contains extra text
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      const jsonMatch = String(rawText).match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         parsed = JSON.parse(jsonMatch[0]);
       } else {
-        throw new Error('AI returned invalid JSON format. Raw: ' + rawText.substring(0, 200));
+        throw new Error('AI returned invalid JSON format. Raw: ' + String(rawText).substring(0, 300));
+      }
+    }
+
+    // If the parsed result has a 'response' key that contains the actual data, unwrap it
+    if (parsed.response && !parsed.facebook) {
+      try {
+        const inner = typeof parsed.response === 'string' ? JSON.parse(parsed.response) : parsed.response;
+        if (inner.facebook) {
+          parsed = inner;
+        }
+      } catch {
+        // Ignore - use parsed as-is
       }
     }
 
     // Validate the expected structure
     if (!parsed.facebook || !parsed.instagram || !parsed.twitter || !parsed.linkedin) {
-      throw new Error('AI response missing required platform fields');
+      throw new Error(
+        'AI response missing required platform fields. Got keys: ' + Object.keys(parsed).join(', ')
+      );
     }
 
     return new Response(JSON.stringify(parsed), {
