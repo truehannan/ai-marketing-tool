@@ -11,6 +11,7 @@ function App() {
   const handleGenerate = async (formData) => {
     setLoading(true)
     setError(null)
+    setResult(null)
 
     try {
       const response = await fetch('/api/generate', {
@@ -20,7 +21,8 @@ function App() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to generate brand kit. Please try again.')
+        const errData = await response.json().catch(() => ({}))
+        throw new Error(errData.details || errData.error || 'Failed to generate creatives. Please try again.')
       }
 
       const data = await response.json()
@@ -37,8 +39,9 @@ function App() {
       <Header />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {error && (
-          <div className="mb-6 p-4 bg-red-900/50 border border-red-500 rounded-lg text-red-200">
-            {error}
+          <div className="mb-6 p-4 bg-red-900/50 border border-red-500 rounded-lg text-red-200 text-sm">
+            <p className="font-medium">Generation Failed</p>
+            <p className="mt-1 text-red-300/80">{error}</p>
           </div>
         )}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">

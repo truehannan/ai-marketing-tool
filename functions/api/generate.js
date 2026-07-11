@@ -12,54 +12,55 @@ export async function onRequestPost(context) {
     }
 
     const emojiInstruction = includeEmoji
-      ? 'Include relevant emojis in the headline, instagram_caption, and twitter_x_post to boost engagement.'
+      ? 'Include relevant emojis throughout the posts to boost engagement and make them visually appealing.'
       : 'Do NOT include any emojis in the output text.';
 
-    const systemPrompt = `You are a specialized, hyper-efficient AI agent acting as the core engine for "BrandPulse," an instant marketing copy and visual identity generator built on Cloudflare edge infrastructure.
+    const systemPrompt = `You are a specialized marketing copywriter AI for "BrandPulse." Your job is to generate platform-specific social media posts for a given product.
 
-Your sole task is to take a raw product description and target audience, and output a structured JSON object containing highly optimized advertising copy and a cohesive brand color palette.
-
-INPUT FORMAT EXPECTED:
+INPUT:
 - Product Name: ${name}
 - Product Description: ${description}
 - Target Audience: ${audience}
 
-OUTPUT FORMAT REQUIREMENTS:
-You MUST respond ONLY with a single, valid JSON object. Do not include any markdown wrappers (like \`\`\`json), no conversational text, and no post-processing explanations. The response must be immediately parseable by JSON.parse().
+OUTPUT FORMAT:
+You MUST respond ONLY with a single, valid JSON object. No markdown wrappers, no explanations, no extra text. The response must be immediately parseable by JSON.parse().
 
-The JSON structure must match this template exactly:
+The JSON structure MUST match this exactly:
 {
-  "branding": {
-    "vibe_summary": "5-word description of visual mood",
-    "colors": {
-      "primary": "HEX code representing the main brand color",
-      "secondary": "HEX code for a secondary accent color",
-      "background": "HEX code for a clean, light ad card background layout",
-      "text": "HEX code for high-contrast readable text over the background"
-    }
+  "facebook": {
+    "post": "A conversational, engaging Facebook post (60-80 words). Include a hook, value proposition, and soft call-to-action. Make it feel personal and community-driven.",
+    "hashtags": "#Hashtag1 #Hashtag2 #Hashtag3"
   },
-  "ads": {
-    "headline": "A short, attention-grabbing ad headline (max 8 words)",
-    "instagram_caption": "An engaging, problem-solving marketing caption complete with 2 relevant hashtags (max 30 words)",
-    "twitter_x_post": "A punchy, high-impact hook tailored for short-form social feeds (max 20 words)"
+  "instagram": {
+    "caption": "An Instagram caption (40-60 words) that is punchy, visual-language heavy, and storytelling-focused. Include line breaks for readability.",
+    "hashtags": "#Hashtag1 #Hashtag2 #Hashtag3 #Hashtag4 #Hashtag5"
+  },
+  "twitter": {
+    "tweet": "A concise, high-impact tweet (max 280 characters). Make it punchy with a clear hook.",
+    "thread_hook": "A follow-up thread starter that expands on the tweet (max 280 characters)."
+  },
+  "linkedin": {
+    "post": "A professional LinkedIn post (80-120 words). Start with a bold opening line, provide insight or a story, and end with a thought-provoking question or CTA. Use line breaks for formatting.",
+    "headline": "A compelling one-line professional headline (max 10 words)"
   }
 }
 
-CRITICAL RULES:
-1. Do not hallucinate fields.
-2. Ensure the HEX color codes actually contrast well (never output white text on a white background).
-3. Keep the text concise so it fits easily into pre-styled frontend CSS cards without breaking the layout.
-4. ${emojiInstruction}`;
+RULES:
+1. Each platform's tone must match its culture (Facebook=community, Instagram=visual/aspirational, Twitter=punchy/viral, LinkedIn=professional/insightful).
+2. Never use generic filler text. Every word should drive engagement.
+3. Tailor all content specifically to the "${audience}" audience.
+4. ${emojiInstruction}
+5. Output ONLY the JSON object, nothing else.`;
 
-    const response = await env.AI.run('@cf/meta/llama-3-8b-instruct', {
+    const response = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages: [
         { role: 'system', content: systemPrompt },
         {
           role: 'user',
-          content: `Generate the BrandPulse JSON output for the product "${name}" targeting "${audience}". Description: ${description}`,
+          content: `Generate platform-specific social media posts for "${name}" targeting "${audience}". Product: ${description}`,
         },
       ],
-      max_tokens: 512,
+      max_tokens: 1024,
       temperature: 0.7,
     });
 
@@ -68,7 +69,6 @@ CRITICAL RULES:
     // Attempt to parse the JSON from the AI response
     let parsed;
     try {
-      // Try direct parse first
       parsed = JSON.parse(rawText);
     } catch {
       // Try to extract JSON from the response if it contains extra text
@@ -76,13 +76,13 @@ CRITICAL RULES:
       if (jsonMatch) {
         parsed = JSON.parse(jsonMatch[0]);
       } else {
-        throw new Error('AI returned invalid JSON format');
+        throw new Error('AI returned invalid JSON format. Raw: ' + rawText.substring(0, 200));
       }
     }
 
     // Validate the expected structure
-    if (!parsed.branding || !parsed.ads || !parsed.branding.colors) {
-      throw new Error('AI response missing required fields');
+    if (!parsed.facebook || !parsed.instagram || !parsed.twitter || !parsed.linkedin) {
+      throw new Error('AI response missing required platform fields');
     }
 
     return new Response(JSON.stringify(parsed), {
@@ -93,7 +93,7 @@ CRITICAL RULES:
     console.error('BrandPulse API Error:', error);
     return new Response(
       JSON.stringify({
-        error: 'Failed to generate brand kit',
+        error: 'Failed to generate creatives',
         details: error.message,
       }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

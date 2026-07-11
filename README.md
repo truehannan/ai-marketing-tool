@@ -1,22 +1,22 @@
 # BrandPulse - Instant Ad & Branding Engine
 
-A high-speed marketing toolkit built entirely on Cloudflare edge architecture. Enter basic product details and instantly receive high-conversion ad copywriting alongside responsive, styled live ad preview banners with dynamic color schemes generated on the fly.
+A high-speed marketing toolkit built on Cloudflare edge architecture. Enter basic product details and instantly receive platform-ready written creatives for Facebook, Instagram, X/Twitter, and LinkedIn — each styled with authentic platform theming.
 
 ## Tech Stack
 
-- **Frontend:** Vite + React + Tailwind CSS (deployed to Cloudflare Pages)
+- **Frontend:** Vite + React + Tailwind CSS v4 (deployed to Cloudflare Pages)
 - **Edge API:** Cloudflare Pages Functions (`/functions/api/generate.js`)
-- **AI Engine:** Cloudflare Workers AI (`@cf/meta/llama-3-8b-instruct`)
+- **AI Engine:** Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`)
 
 ## Features
 
-- Instant brand color palette generation
-- Instagram/Meta ad copy with hashtags
-- X/Twitter banner copy
-- Mobile display banner preview
-- One-click copy to clipboard
-- Emoji hooks toggle
-- Fully responsive split-view UI
+- Platform-specific written creatives (Facebook, Instagram, X/Twitter, LinkedIn)
+- Platform-themed card UI components with authentic styling
+- One-click copy to clipboard on every creative
+- Emoji hooks toggle option
+- Target audience selector
+- Fully responsive split-view layout
+- Loading states and error handling
 
 ## Getting Started
 
@@ -54,16 +54,21 @@ binding = "AI"
 /
 ├── functions/
 │   └── api/
-│       └── generate.js      # Cloudflare Pages Function (edge API)
+│       └── generate.js          # Cloudflare Pages Function (edge API)
 ├── src/
 │   ├── components/
-│   │   ├── AdCanvas.jsx     # Right panel - live ad preview cards
-│   │   ├── AdCard.jsx       # Reusable card wrapper with copy button
-│   │   ├── Header.jsx       # App header
-│   │   └── InputForm.jsx    # Left panel - product input form
-│   ├── App.jsx              # Main application component
-│   ├── index.css            # Tailwind CSS entry
-│   └── main.jsx             # React entry point
+│   │   ├── cards/
+│   │   │   ├── FacebookCard.jsx   # Facebook-themed creative card
+│   │   │   ├── InstagramCard.jsx  # Instagram-themed creative card
+│   │   │   ├── TwitterCard.jsx    # X/Twitter-themed creative card
+│   │   │   └── LinkedInCard.jsx   # LinkedIn-themed creative card
+│   │   ├── AdCanvas.jsx          # Right panel - creative output hub
+│   │   ├── CopyButton.jsx        # Reusable copy-to-clipboard button
+│   │   ├── Header.jsx            # App header
+│   │   └── InputForm.jsx         # Left panel - product input form
+│   ├── App.jsx                   # Main application component
+│   ├── index.css                 # Tailwind CSS entry
+│   └── main.jsx                  # React entry point
 ├── index.html
 ├── vite.config.js
 ├── wrangler.toml
